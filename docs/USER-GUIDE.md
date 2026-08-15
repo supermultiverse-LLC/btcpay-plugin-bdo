@@ -38,7 +38,7 @@ warranties, limited editions and collectibles, memberships and loyalty passes.
    Digital Objects* from the plugin marketplace when listed) and restart.
 3. A **Bitcoin Digital Objects** entry appears in your Store's sidebar.
 
-Requirements: BTCPay Server **2.2.0 or newer**. No extra infrastructure is
+Requirements: BTCPay Server **2.4.0 or newer**. No extra infrastructure is
 needed in Hosted mode; self-custody mode needs your own `tapd` node (see §8).
 
 ### I don't run BTCPay Server yet — how do I start?
@@ -67,7 +67,7 @@ the plugin adds itself to your Store's sidebar and your BDO account is
 created with just an email (§3).
 
 > Just want to **claim** a BDO someone sent you? You don't need BTCPay at
-> all — claim links and drop pages work in any browser with only your email
+> all — claim links and campaign pages work in any browser with only your email
 > (see §7).
 
 ---
@@ -192,15 +192,25 @@ login page) or withdraw the BDO to their own node.
   (with its QR and a **Cancel link** button) so you can re-share or revoke it.
 - The BDO only leaves your wallet at the moment your customer redeems it.
 
-### Drops — one QR for a whole audience
+### Claim campaigns — one QR for a whole audience
 
-From a collection page, **Create drop link** turns N of your held units into
+> Called **Drops** before v0.19.1. Same feature, clearer name: elsewhere in
+> Supermultiverse a "drop" is a pack you buy, and one word could not mean both
+> "pay me for this" and "take this for free". **Links you already shared keep
+> working** — the URL is unchanged, and still contains `/drop/`, on purpose:
+> those links are printed on posters and QR codes.
+
+From a collection page, **Create campaign** turns N of your held units into
 ONE public URL (with a QR ready to project at a live event): each person who
 opens it claims their own unit with just an email — first come, first
 served, one per person, units dispensed in order (#01, #02, …) with a live
 "X of N claimed" counter. Optionally gift credits to each claimer, paid
-from your own credit balance at claim time. Close the drop any time;
+from your own credit balance at claim time. Close the campaign any time;
 already-claimed units are untouched.
+
+If a campaign you just created reports that the units are still being
+confirmed on Bitcoin, that is expected: a freshly minted series needs a few
+minutes for its proofs to publish before its units can be handed out.
 
 ### Taproot Assets address — full self-custody
 

@@ -3,6 +3,21 @@
 All notable changes to the Bitcoin Digital Objects plugin.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.19.2] - 2026-08-15
+
+Manifest and documentation only — no behaviour changes.
+
+### Changed
+- **Requires BTCPay Server 2.4.0 or newer.** The previous floor of 2.2.0 was
+  inherited rather than chosen: the plugin is built and tested against 2.4.x
+  and has never been run on 2.2.0, so the manifest was promising a
+  compatibility we could not stand behind. The User Guide and README said
+  2.2.0 too, which would have sent a merchant on 2.2.0 to an install BTCPay
+  refuses.
+- The User Guide calls the feature a **claim campaign**, with a note on what
+  it was called before and, more usefully, on what did *not* change: the
+  public URL is the same, so links already on posters keep working.
+
 ## [0.19.1] - 2026-08-15
 
 ### Changed

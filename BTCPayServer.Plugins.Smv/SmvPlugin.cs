@@ -9,9 +9,24 @@ namespace BTCPayServer.Plugins.Smv;
 
 public class SmvPlugin : BaseBTCPayServerPlugin
 {
+    /// <summary>
+    /// 2.4.0, not 2.2.0.
+    /// </summary>
+    /// <remarks>
+    /// The old floor was inherited, never chosen. We build against
+    /// lib/btcpay 2.4.0, we test against 2.4.x, and nobody has ever run this
+    /// on 2.2.0 — so the manifest was promising a compatibility we had no
+    /// evidence for. A merchant on 2.2.0 who installed it and hit a missing
+    /// API would have seen the failure appear in BTCPay's public plugin
+    /// directory with our name on it.
+    ///
+    /// Raising the floor is not a restriction; it is declining to promise
+    /// something we do not support. Lower it again the day someone actually
+    /// builds and certifies against an older BTCPay.
+    /// </remarks>
     public override IBTCPayServerPlugin.PluginDependency[] Dependencies { get; } =
     {
-        new() { Identifier = nameof(BTCPayServer), Condition = ">=2.2.0" }
+        new() { Identifier = nameof(BTCPayServer), Condition = ">=2.4.0" }
     };
 
     public override void Execute(IServiceCollection services)

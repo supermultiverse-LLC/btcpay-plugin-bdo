@@ -1,7 +1,3 @@
-<p align="center">
-  <img src="./docs/img/bdo-icon.jpg" alt="Bitcoin Digital Objects" width="140" />
-</p>
-
 # Bitcoin Digital Objects for BTCPay Server
 
 **Issue, verify, deliver and manage Bitcoin Digital Objects (BDOs) — unique,
@@ -28,7 +24,7 @@ documentation, from install to delivering your first BDO.
 | **Custody your way** | Hosted mode (zero infrastructure, custodial with a guaranteed self-custody exit path) or **BYON** — bring your own `tapd` node and hold the keys, with platform registration signed by *your own* Nostr key (Gold+). |
 | **Onboard in one field** | The Store's BDO account activates with an email + 6-digit code, without leaving BTCPay. |
 
-Requirements: **BTCPay Server ≥ 2.2.0**. Hosted mode needs nothing else;
+Requirements: **BTCPay Server ≥ 2.4.0**. Hosted mode needs nothing else;
 self-custody mode needs your own Taproot Assets (`tapd`) node.
 
 ---
@@ -64,18 +60,15 @@ self-custody mode needs your own Taproot Assets (`tapd`) node.
 
 - Plugin source: `BTCPayServer.Plugins.Smv/` (.NET, targets the BTCPay plugin
   system; pinned lib set under `lib/btcpay/`).
+- Design history: [`rfcs/`](./rfcs) (RFC-PLUGIN-002 … 009) and
+  [`docs/`](./docs) (API contracts, certification plans, architecture).
 - Build from source:
 
 ```bash
-git clone https://github.com/supermultiverse-LLC/btcpay-plugin-bdo.git
-cd btcpay-plugin-bdo
+git clone https://github.com/supermultiverse-LLC/btcpayserver-plugin-taproot-assets.git
+cd btcpayserver-plugin-taproot-assets
 dotnet build BTCPayServer.Plugins.Smv/BTCPayServer.Plugins.Smv.csproj -c Release
 ```
-
-Marketplace builds are produced from this repository by the
-[BTCPay Plugin Builder](https://plugin-builder.btcpayserver.org) —
-`dotnet publish` of the plugin project plus the official PluginPacker,
-so what merchants install is exactly what this source builds.
 
 ---
 
