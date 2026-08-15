@@ -229,9 +229,9 @@ public class SmvPublicClaimController : Controller
                 _log.LogInformation("public_drop.claim_failed store={StoreId} code={Code}", storeId, outcome.ErrorCode);
                 vm.Error = outcome.ErrorCode switch
                 {
-                    "ALREADY_CLAIMED_YOURS" => "This account already claimed its unit from this drop.",
-                    "DROP_EXHAUSTED" => "All units have been claimed — this drop is complete.",
-                    "DROP_CLOSED" => "This drop has been closed by the issuer.",
+                    "ALREADY_CLAIMED_YOURS" => "This account already claimed its unit from this campaign.",
+                    "DROP_EXHAUSTED" => "All units have been claimed — this campaign is complete.",
+                    "DROP_CLOSED" => "This campaign has been closed by the issuer.",
                     _ => outcome.ErrorMessage ?? "The claim could not be completed. Please try again.",
                 };
                 return View("Index", vm);
@@ -261,7 +261,7 @@ public class SmvPublicClaimController : Controller
             if (c is null)
             {
                 vm.Stage = PublicClaimStage.Enter;
-                vm.Error = "This drop does not exist.";
+                vm.Error = "This campaign does not exist.";
                 return;
             }
             vm.DropName = c.Name;
@@ -274,13 +274,13 @@ public class SmvPublicClaimController : Controller
             if (!string.Equals(c.Status, "active", StringComparison.OrdinalIgnoreCase))
             {
                 vm.Stage = PublicClaimStage.Enter;
-                vm.Error = "This drop has been closed by the issuer.";
+                vm.Error = "This campaign has been closed by the issuer.";
                 return;
             }
             if (c.Claimed >= c.Total && c.Total > 0)
             {
                 vm.Stage = PublicClaimStage.Enter;
-                vm.Error = "All units have been claimed — this drop is complete.";
+                vm.Error = "All units have been claimed — this campaign is complete.";
                 return;
             }
             vm.Stage = PublicClaimStage.Card;

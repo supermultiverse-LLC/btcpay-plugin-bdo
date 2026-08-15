@@ -74,7 +74,7 @@
         @* Drop terminal states (complete / closed / unknown): no code entry —
            there is nothing to type on a drop. The error banner above explains. *@
         <div class="card center">
-            <h2>@(Model.DropName ?? "This drop")</h2>
+            <h2>@(Model.DropName ?? "This campaign")</h2>
             @if (Model.DropTotal > 0)
             {
                 <p class="muted">@Model.DropClaimed of @Model.DropTotal claimed</p>

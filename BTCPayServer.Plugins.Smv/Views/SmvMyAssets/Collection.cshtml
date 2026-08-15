@@ -109,10 +109,10 @@
          data-unit-series-names="@dropUnitSeriesNames"
          data-unit-names="@dropUnitNames">
         <div class="card-body">
-            <h5 class="card-title mb-1">Drop link <span class="text-muted small">— one QR, first come first served</span></h5>
+            <h5 class="card-title mb-1">Claim campaign <span class="text-muted small">— one QR, first come first served</span></h5>
             <p class="small text-muted mb-2">
                 Share ONE link (or show its QR at a live event): each person claims their
-                own unit with just an email — one per person, until the drop runs out.
+                own unit with just an email — one per person, until the campaign runs out.
             </p>
             <div data-drop-list class="mb-2"></div>
             @* placeholder anchor — the check-in card is rendered below this one *@
@@ -129,7 +129,7 @@
                            data-drop-count min="1" max="@readyRows.Count" value="@readyRows.Count" />
                 </div>
                 <div class="flex-grow-1" style="max-width:20rem;">
-                    <label class="form-label small mb-1">Drop name</label>
+                    <label class="form-label small mb-1">Campaign name</label>
                     <input type="text" class="form-control form-control-sm" data-drop-name
                            value="@Model.Name" maxlength="120" />
                 </div>
@@ -140,7 +140,7 @@
                     <input type="number" class="form-control form-control-sm" style="width:8rem;"
                            data-drop-reward min="0" max="1000000" value="0" />
                 </div>
-                <button type="button" class="btn btn-primary btn-sm" data-drop-create>Create drop link</button>
+                <button type="button" class="btn btn-primary btn-sm" data-drop-create>Create campaign</button>
             </div>
             <p class="text-danger small d-none mt-2" data-drop-error></p>
         </div>
@@ -155,6 +155,7 @@
          data-url-events="@Url.Action("Events", "SmvCheckin", new { storeId })"
          data-url-event-create="@Url.Action("EventCreate", "SmvCheckin", new { storeId })"
          data-url-event-close="@Url.Action("EventClose", "SmvCheckin", new { storeId })"
+         data-url-event-delete="@Url.Action("EventDelete", "SmvCheckin", new { storeId })"
          data-url-types="@Url.Action("TicketTypes", "SmvCheckin", new { storeId })"
          data-url-type-add="@Url.Action("TicketTypeAdd", "SmvCheckin", new { storeId })"
          data-url-type-remove="@Url.Action("TicketTypeRemove", "SmvCheckin", new { storeId })"

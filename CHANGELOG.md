@@ -3,6 +3,55 @@
 All notable changes to the Bitcoin Digital Objects plugin.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.19.1] - 2026-08-15
+
+### Changed
+- **"Drops" is now "Claim campaigns"** everywhere a person reads it — the
+  merchant panel, the form, the buttons, and the page your visitors land on.
+  The old name collided with a different feature elsewhere in the product,
+  where a "drop" is something you buy. One word for "pay me for this" and
+  "take this for free" was one word too few.
+- Claim URLs are unchanged. The route still contains `/drop/`, deliberately:
+  merchants have those links printed on QR codes, and a tidier URL is not
+  worth a dead poster.
+- The event card says whether the door is open, and asks for confirmation
+  before you close it. A closed event can be removed from the list.
+
+### Fixed
+- Minting while the platform has paused issuance reported "too many
+  requests", which invited a retry loop. It now says minting is paused and
+  that nothing was charged.
+- The ticket-type Remove button said what it removed only in part.
+
+## [0.19.0] - 2026-08-14
+
+Released without release notes; recorded here after the fact.
+
+### Added
+- **Say what you are minting.** A BDO can be issued as a *ticket*, a
+  *membership* or a *redeemable*, not only as a collectible. The kind is part
+  of the signed metadata, so it travels with the object rather than living in
+  a database somewhere.
+- **Run your door from BTCPay.** An event surface for ticket collections:
+  define ticket types, open and close the event, and admit people by
+  redeeming their unit — all inside your store.
+- **Hand your door to your staff.** Grant another account the right to run
+  *your* event without giving them your account. Grants are per collection
+  and revocable, and an organiser sees only what running the door requires.
+- **Claim campaigns pick a series.** A collection with several series no
+  longer forces "all of it or nothing" — choose which series a campaign
+  dispenses.
+
+### Changed
+- **A collection opens on its series, not on 500 identical rows.** Listing a
+  large collection used to mean scrolling past hundreds of rows with the same
+  name. It now opens on the groups and you drill in.
+
+### Fixed
+- Claim page: very tall artwork pushed the claim button off screen.
+- Campaign lists showed every campaign inside every collection.
+- The ticket-type picker never loaded.
+
 ## [0.18.3] - 2026-07-27
 
 ### Added

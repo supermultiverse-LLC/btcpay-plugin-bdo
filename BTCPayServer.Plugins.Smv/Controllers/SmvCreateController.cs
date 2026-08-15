@@ -670,6 +670,9 @@ public class SmvCreateController : Controller
                                                             : $"The mint request was rejected: {api.Message}",
             ManagedWalletErrorCode.Unauthorized       => "The hosted connection was rejected. Check the token in Settings.",
             ManagedWalletErrorCode.RateLimited        => "Too many requests right now. Please wait a moment and try again.",
+            // Not a limit they hit — we closed this on purpose. Say so, or they
+            // retry in a loop against a door that is deliberately shut.
+            ManagedWalletErrorCode.TemporarilyDisabled => "Minting is paused by Supermultiverse right now. Nothing was charged — try again shortly.",
             _                                         => $"Could not {action}: {api.Message}"
         },
         _ => $"Could not {action}: {ex.Message}"

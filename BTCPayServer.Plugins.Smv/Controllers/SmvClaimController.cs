@@ -207,7 +207,7 @@ public class SmvClaimController : Controller
         name = (name ?? "").Trim();
         var ids = (unitIds ?? "").Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
         if (name.Length is 0 or > 120 || ids.Length == 0)
-            return BadRequest(new { message = "Give the drop a name." });
+            return BadRequest(new { message = "Give the campaign a name." });
         if (count < 1) count = ids.Length;
         if (rewardCredits is < 0 or > 1_000_000)
             return BadRequest(new { message = "Invalid reward amount." });
@@ -235,7 +235,7 @@ public class SmvClaimController : Controller
         catch (Exception ex)
         {
             _log.LogWarning(ex, "drop.create_failed store={StoreId}", storeId);
-            return BadRequest(new { message = "Couldn't create the drop. Try again." });
+            return BadRequest(new { message = "Couldn't create the campaign. Try again." });
         }
         finally { http.Dispose(); }
     }
@@ -302,7 +302,7 @@ public class SmvClaimController : Controller
         catch (Exception ex)
         {
             _log.LogWarning(ex, "drop.cancel_failed store={StoreId}", storeId);
-            return BadRequest(new { message = "Couldn't cancel the drop. Try again." });
+            return BadRequest(new { message = "Couldn't cancel the campaign. Try again." });
         }
         finally { http.Dispose(); }
     }

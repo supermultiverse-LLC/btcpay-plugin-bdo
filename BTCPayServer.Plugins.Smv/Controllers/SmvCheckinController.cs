@@ -148,6 +148,40 @@ public class SmvCheckinController : Controller
         finally { http.Dispose(); }
     }
 
+    [HttpPost("event-delete")]
+    [ValidateAntiForgeryToken]
+    [Authorize(Policy = Policies.CanModifyStoreSettings, AuthenticationSchemes = AuthenticationSchemes.Cookie)]
+    public async Task<IActionResult> EventDelete(string storeId, string eventId, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(eventId)) return BadRequest(new { message = "Invalid request." });
+        var (http, error) = await BuildHttpAsync(storeId, ct);
+        if (http is null) return BadRequest(new { message = error });
+        try
+        {
+            await new ManagedWalletClient(http).DeleteCheckinEventAsync(eventId.Trim(), ct);
+            _log.LogInformation("checkin.event_deleted store={StoreId} event={EventId}", storeId, eventId);
+            return Ok(new { deleted = true });
+        }
+        catch (ManagedWalletApiException ex)
+        {
+            var msg = ex.Message switch
+            {
+                "close_the_event_first" => "Close the event before removing it.",
+                // Not clutter: somebody walked through that door and the roster
+                // is the proof. Deleting it would erase who came in.
+                "event_has_admissions" => "This event admitted people, so it can't be removed — its check-in record is kept.",
+                _ => ex.Message
+            };
+            return BadRequest(new { message = msg });
+        }
+        catch (Exception ex)
+        {
+            _log.LogWarning(ex, "checkin.event_delete.failed store={StoreId}", storeId);
+            return BadRequest(new { message = "Couldn't remove the event." });
+        }
+        finally { http.Dispose(); }
+    }
+
     /// <summary>Ticket types of an event plus the series still free to become one.
     /// One call: what is selectable is decided server-side, so the list offered can
     /// never include a series another live event already claimed.</summary>

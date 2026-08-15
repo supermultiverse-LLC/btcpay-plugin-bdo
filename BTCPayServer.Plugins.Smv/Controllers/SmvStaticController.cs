@@ -1859,7 +1859,7 @@ if (depth !== null && depth !== undefined) {
     head.className = "d-flex justify-content-between align-items-center flex-wrap gap-2";
     var title = document.createElement("div");
     title.innerHTML = "<strong></strong> <span class='text-muted small'></span>";
-    title.querySelector("strong").textContent = d.name || "Drop";
+    title.querySelector("strong").textContent = d.name || "Claim campaign";
     title.querySelector("span").textContent = d.claimed + " of " + d.total + " claimed";
     // Which series it dispenses — what tells two open drops apart at a glance.
     if (d.seriesName) {
@@ -1871,7 +1871,7 @@ if (depth !== null && depth !== undefined) {
     var cancelBtn = document.createElement("button");
     cancelBtn.type = "button";
     cancelBtn.className = "btn btn-link btn-sm text-danger p-0";
-    cancelBtn.textContent = "Close drop";
+    cancelBtn.textContent = "Close campaign";
     cancelBtn.addEventListener("click", function () {
       clearError();
       cancelBtn.disabled = true;
@@ -1910,7 +1910,7 @@ if (depth !== null && depth !== undefined) {
     var qrWrap = document.createElement("div");
     qrWrap.className = "text-center mt-2";
     var qr = document.createElement("img");
-    qr.alt = "Drop QR";
+    qr.alt = "Claim campaign QR";
     qr.className = "img-fluid rounded bg-white p-2";
     qr.style.maxWidth = "200px";
     qr.src = "/plugins/smv/qr?data=" + encodeURIComponent(d.dropUrl);
@@ -1993,6 +1993,7 @@ if (depth !== null && depth !== undefined) {
     events: section.getAttribute("data-url-events"),
     create: section.getAttribute("data-url-event-create"),
     close: section.getAttribute("data-url-event-close"),
+    del: section.getAttribute("data-url-event-delete"),
     types: section.getAttribute("data-url-types"),
     typeAdd: section.getAttribute("data-url-type-add"),
     typeRemove: section.getAttribute("data-url-type-remove")
@@ -2052,7 +2053,10 @@ if (depth !== null && depth !== undefined) {
           var rm = document.createElement("button");
           rm.type = "button";
           rm.className = "btn btn-link btn-sm text-danger p-0 ms-auto";
-          rm.textContent = "Remove";
+          // Named in full: an event card carries two red links now, and this one
+          // drops a SERIES from the door while the other deletes the whole
+          // event. The same word for both was a trap.
+          rm.textContent = "Remove ticket type";
           rm.addEventListener("click", function () {
             clearError();
             rm.disabled = true;
@@ -2064,6 +2068,14 @@ if (depth !== null && depth !== undefined) {
         });
 
         if (ev.status === "active" && free.length > 0) {
+          // The dropdown alone did not say what it was for: a merchant sees a
+          // series name and a button and has to guess that picking one is what
+          // makes those BDOs valid at this door.
+          var lbl = document.createElement("div");
+          lbl.className = "small text-muted mt-1";
+          lbl.textContent = "Which series is admitted at this door:";
+          host.appendChild(lbl);
+
           var wrap = document.createElement("div");
           wrap.className = "d-flex gap-2 align-items-center mt-1";
           var sel = document.createElement("select");
@@ -2103,7 +2115,25 @@ if (depth !== null && depth !== undefined) {
     head.className = "d-flex justify-content-between align-items-center flex-wrap gap-2";
     var title = document.createElement("strong");
     title.textContent = ev.name || "Event";
-    if (ev.status !== "active") title.textContent += " (closed)";
+
+    // Say the state out loud. "Active" in the database and "admitting people"
+    // are not the same thing: an open event with no ticket types declared turns
+    // everybody away, and the only way to tell the two apart used to be
+    // noticing whether a Close button was present. Three states, one badge.
+    var badge = document.createElement("span");
+    badge.className = "badge ms-2 align-middle";
+    if (ev.status !== "active") {
+      badge.classList.add("bg-secondary");
+      badge.textContent = "Closed";
+    } else if (!ev.ticketTypeCount) {
+      badge.classList.add("bg-warning", "text-dark");
+      badge.textContent = "Open · admits nobody yet";
+    } else {
+      badge.classList.add("bg-success");
+      badge.textContent = "Open · admitting";
+    }
+    title.appendChild(badge);
+
     var counts = document.createElement("span");
     counts.className = "text-muted small";
     counts.textContent = ev.checkedIn + " of " + ev.totalTickets + " checked in";
@@ -2114,6 +2144,9 @@ if (depth !== null && depth !== undefined) {
     wrap.appendChild(typesHost);
     renderTypes(typesHost, ev);
 
+    // Closing asks first: it is the end of a live door, and the counters stop
+    // with it. Removing is offered only afterwards — an open event is not
+    // something anyone should be able to delete in one click.
     if (ev.status === "active") {
       var closeBtn = document.createElement("button");
       closeBtn.type = "button";
@@ -2121,10 +2154,26 @@ if (depth !== null && depth !== undefined) {
       closeBtn.textContent = "Close event";
       closeBtn.addEventListener("click", function () {
         clearError();
+        if (!window.confirm("Close \"" + (ev.name || "this event") + "\"? It will stop admitting people.")) return;
         closeBtn.disabled = true;
         post(urls.close, { eventId: ev.eventId }, function () { loadEvents(); });
       });
       wrap.appendChild(closeBtn);
+    } else {
+      var delBtn = document.createElement("button");
+      delBtn.type = "button";
+      delBtn.className = "btn btn-link btn-sm text-danger p-0 mt-1";
+      delBtn.textContent = "Remove event";
+      delBtn.addEventListener("click", function () {
+        clearError();
+        if (!window.confirm("Remove \"" + (ev.name || "this event") + "\" from the list? This cannot be undone.")) return;
+        delBtn.disabled = true;
+        // The platform refuses if anybody was admitted — the roster is the
+        // proof they came in — and says so in the error.
+        post(urls.del, { eventId: ev.eventId }, function () { loadEvents(); });
+        delBtn.disabled = false;
+      });
+      wrap.appendChild(delBtn);
     }
 
     listBox.appendChild(wrap);

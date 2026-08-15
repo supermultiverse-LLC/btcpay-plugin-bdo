@@ -22,6 +22,12 @@ public enum ManagedWalletErrorCode
     InsufficientBalance,
     DepositExpired,
     RateLimited,
+    /// <summary>The platform closed this surface on purpose (an operator pulled
+    /// a kill switch) — NOT a limit this caller hit. Distinct from RateLimited
+    /// because the advice is opposite: waiting helps, hammering does not, and
+    /// telling a merchant "too many requests" invites exactly the retry loop a
+    /// pause exists to stop.</summary>
+    TemporarilyDisabled,
     PaymentRequired,
     IdempotencyConflict,
     // Same Idempotency-Key, SAME body, but the first request is still being
@@ -64,6 +70,7 @@ public static class ManagedWalletErrorCodes
         "insufficient_balance" => ManagedWalletErrorCode.InsufficientBalance,
         "deposit_expired"      => ManagedWalletErrorCode.DepositExpired,
         "rate_limited"         => ManagedWalletErrorCode.RateLimited,
+        "temporarily_disabled" => ManagedWalletErrorCode.TemporarilyDisabled,
         "payment_required"     => ManagedWalletErrorCode.PaymentRequired,
         "idempotency_conflict"  => ManagedWalletErrorCode.IdempotencyConflict,
         "idempotency_in_flight" => ManagedWalletErrorCode.IdempotencyInFlight,

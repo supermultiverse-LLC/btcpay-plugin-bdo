@@ -266,6 +266,12 @@ public sealed class ManagedWalletClient
     public Task<JsonElement> CloseCheckinEventAsync(string eventId, CancellationToken ct = default)
         => PostJsonAsync<JsonElement>("managed-wallet-checkin", new { event_close = eventId }, null, ct);
 
+    /// <summary>Delete a CLOSED event. The platform refuses an open one, and
+    /// refuses any event that admitted somebody — that is a record of who came
+    /// in, not clutter.</summary>
+    public Task<JsonElement> DeleteCheckinEventAsync(string eventId, CancellationToken ct = default)
+        => PostJsonAsync<JsonElement>("managed-wallet-checkin", new { event_delete = eventId }, null, ct);
+
     /// <summary>Declare a group as one of the event's ticket types. groupId is a
     /// series uuid, or "asset:{uuid}" for a BDO minted on its own — which is a
     /// group of one, not a member of a "singles" bucket.</summary>
