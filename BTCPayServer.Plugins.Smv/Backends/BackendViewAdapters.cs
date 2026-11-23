@@ -24,7 +24,8 @@ public static class BackendViewAdapters
         ExternalUrl = a.ExternalUrl,
         Attributes = a.Attributes,
         IsConfirming = a.IsConfirming,
-        AnchorBlockHeight = a.AnchorBlockHeight
+        AnchorBlockHeight = a.AnchorBlockHeight,
+        Provenance = a.Provenance
     };
 
     public static IReadOnlyList<TapdAsset> ToTapdAssets(IReadOnlyList<OwnedAsset> assets)

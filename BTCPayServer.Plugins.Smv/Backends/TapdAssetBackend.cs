@@ -8,6 +8,7 @@ using System.Text.Json.Serialization;
 using System.Linq;
 using System.Threading;
 using System.Threading.Tasks;
+using BTCPayServer.Plugins.Smv.Core;
 using BTCPayServer.Plugins.Smv.Services;
 using BTCPayServer.Plugins.Smv.Services.Tapd;
 using Microsoft.Extensions.Logging;
@@ -96,7 +97,13 @@ public sealed class TapdAssetBackend : IAssetBackend
             {
                 if (!MetaCache.TryGetValue(a.AssetId!, out var meta))
                 {
-                    meta = TapdMetaInfo.Parse(await _client.FetchAssetMetaJsonAsync(a.AssetId!, cancellationToken));
+                    // Canonical era first (RFC-PLUGIN-016): the whole object is in the
+                    // meta, signatures included — rendered from the node alone.
+                    var canonical = await _client.FetchCanonicalMetaAsync(a.AssetId!, cancellationToken);
+                    var display = canonical is null ? null : BdoDisplay.From(canonical);
+                    meta = display is not null
+                        ? TapdMetaInfo.FromCanonical(display)
+                        : TapdMetaInfo.Parse(await _client.FetchAssetMetaJsonAsync(a.AssetId!, cancellationToken));
                     if (meta is not null) MetaCache.TryAdd(a.AssetId!, meta);
                 }
                 if (meta is not null)
@@ -106,7 +113,8 @@ public sealed class TapdAssetBackend : IAssetBackend
                         ImageUrl = meta.ImageUrl,
                         Description = meta.Description,
                         ExternalUrl = meta.ExternalUrl,
-                        Attributes = meta.Attributes
+                        Attributes = meta.Attributes,
+                        Provenance = meta.Provenance
                     };
                 }
 

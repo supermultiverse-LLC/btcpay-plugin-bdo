@@ -28,6 +28,10 @@ public sealed class TapdAsset
     public string? ExternalUrl { get; set; }
     public IReadOnlyList<AssetAttribute>? Attributes { get; set; }
 
+    /// <summary>Canonical era (RFC-PLUGIN-016): what the object proves about itself,
+    /// verified from the node's own bytes. Null for legacy objects.</summary>
+    public string? Provenance { get; set; }
+
     // True while the mint's anchor tx sits in the mempool (all-zeros anchor block
     // hash). The row shows a "Confirming on Bitcoin…" badge and Send stays
     // disabled — the proof doesn't exist until the block lands.

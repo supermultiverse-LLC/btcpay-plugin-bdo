@@ -15,13 +15,14 @@ using Microsoft.Extensions.Logging;
 namespace BTCPayServer.Plugins.Smv.Controllers;
 
 /// <summary>
-/// Embedded identity (RFC-PLUGIN-008 §4): native Sign in / Create account for the
-/// plugin, so a BTCPay merchant works without ever leaving BTCPay. Credentials go
-/// server-side from this controller to the platform (GoTrue password grant /
-/// plugin-signup) and are NEVER persisted or logged — only the resulting session
+/// Embedded identity (RFC-PLUGIN-008 §4): native account activation for the plugin,
+/// so a BTCPay merchant works without ever leaving BTCPay. New and existing accounts
+/// use the email code (GoTrue /otp + /verify); existing accounts may also sign in with
+/// a password (GoTrue password grant). Credentials go server-side from this controller
+/// to the platform and are NEVER persisted or logged — only the resulting session
 /// tokens are stored, in exactly the per-Store fields the SSO flow uses.
 ///
-/// Pipeline (both actions): ensure the Store's OAuth client + capabilities are
+/// Pipeline (every path): ensure the Store's OAuth client + capabilities are
 /// registered (same helpers as the SSO flow) → obtain an identity JWT → bridge to
 /// mwv1_ via oauth-exchange-mwv1 → persist with OAuthSessionKind = "embedded"
 /// (refreshes at the GoTrue /token endpoint — see SmvOAuthTokenService).
@@ -52,12 +53,20 @@ public class SmvAccountController : Controller
     [HttpPost("sign-in")]
     [ValidateAntiForgeryToken]
     public Task<IActionResult> SignIn(string email, string password, CancellationToken ct)
-        => RunAsync(email, password, signUp: false, tosAccepted: true, ct);
+        => PasswordSignInAsync(email, password, ct);
 
+    // Password sign-up is gone: the platform retired plugin-signup on 2026-11-19 (it
+    // created pre-confirmed accounts for unverified emails) and answers 410. New
+    // accounts come from the email code, which proves the address. The route stays so
+    // a page rendered by an older version still lands on a clear message.
     [HttpPost("sign-up")]
     [ValidateAntiForgeryToken]
-    public Task<IActionResult> SignUp(string email, string password, bool tosAccepted, CancellationToken ct)
-        => RunAsync(email, password, signUp: true, tosAccepted, ct);
+    public IActionResult SignUp()
+    {
+        var store = HttpContext.GetStoreDataOrNull();
+        if (store is null) return NotFound();
+        return Back(store.Id, "Accounts are now created with an email code: enter your email under Email code and we will send you one.");
+    }
 
     /// <summary>Email-first activation step 1 (RFC-008 amendment): send the one-time code.
     /// ToS acceptance is required up front because a new email is auto-provisioned.</summary>
@@ -138,7 +147,7 @@ public class SmvAccountController : Controller
         }
     }
 
-    private async Task<IActionResult> RunAsync(string email, string password, bool signUp, bool tosAccepted, CancellationToken ct)
+    private async Task<IActionResult> PasswordSignInAsync(string email, string password, CancellationToken ct)
     {
         var store = HttpContext.GetStoreDataOrNull();
         if (store is null) return NotFound();
@@ -146,10 +155,6 @@ public class SmvAccountController : Controller
         email = (email ?? "").Trim();
         if (string.IsNullOrWhiteSpace(email) || string.IsNullOrEmpty(password))
             return Back(store.Id, "Enter your email and password.");
-        if (signUp && password.Length < 8)
-            return Back(store.Id, "The password must be at least 8 characters.");
-        if (signUp && !tosAccepted)
-            return Back(store.Id, "Please accept the Terms of Service to create your account.");
 
         var settings = await _storeSettings.GetAsync(store.Id, ct);
         var server = await _serverSettings.GetAsync();
@@ -159,17 +164,13 @@ public class SmvAccountController : Controller
         try
         {
             var clientId = await EnsureClientAsync(store, settings, mode, client, ct);
-
-            if (signUp)
-                await client.SignUpAsync(clientId, email, password, ct);
-
             var tokens = await client.PasswordSignInAsync(email, password, ct);
             return await CompleteAsync(store.Id, mode, client, clientId, tokens, email, ct);
         }
         catch (SmvOAuthException ex)
         {
             _log.LogInformation("account.failed store={StoreId} code={Code} status={Status}", store.Id, ex.Code, ex.StatusCode);
-            return Back(store.Id, MapError(ex, signUp));
+            return Back(store.Id, MapError(ex, signUp: false));
         }
         catch (Exception ex)
         {

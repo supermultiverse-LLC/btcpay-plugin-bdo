@@ -21,19 +21,20 @@ documentation, from install to delivering your first BDO.
 | **Pay with credits** | An internal credit balance pays mint fees instantly — no invoice round-trip. Lightning fallback when the balance is short. Plans (Silver/Gold/Diamond) and top-ups are purchased in-plugin with any Lightning wallet, activated instantly. |
 | **Deliver** | One-click **claim links on your own BTCPay domain**: the customer opens the link, enters their email, types a one-time code — and the BDO is theirs. Accounts auto-provisioned; no password, no wallet, no third-party branding. |
 | **Verify** | Public verification for every BDO: signed metadata, downloadable cryptographic proof, Bitcoin anchor (mempool link), IPFS-pinned image. Anyone can audit without trusting you or the platform. |
-| **Custody your way** | Hosted mode (zero infrastructure, custodial with a guaranteed self-custody exit path) or **BYON** — bring your own `tapd` node and hold the keys, with platform registration signed by *your own* Nostr key (Gold+). |
+| **Custody your way** | Hosted mode (zero infrastructure, custodial with a guaranteed self-custody exit path) or **BYON** — bring your own `tapd` node and hold the keys, with platform registration signed by *your own* Nostr key (Gold+, or after your first Hosted mint). |
 | **Onboard in one field** | The Store's BDO account activates with an email + 6-digit code, without leaving BTCPay. |
 
-Requirements: **BTCPay Server ≥ 2.4.0**. Hosted mode needs nothing else;
+Requirements: **BTCPay Server ≥ 2.4.0** (built against 2.4.0, checked up to
+2.4.7). Hosted mode needs nothing else;
 self-custody mode needs your own Taproot Assets (`tapd`) node.
 
 ---
 
 ## Install
 
-1. Download the `.btcpay` package from [Releases](../../releases) (or install
-   from the BTCPay plugin marketplace when listed).
-2. **Server Settings → Plugins → Upload**, restart.
+1. In BTCPay, open **Server Settings → Plugins**, find **Bitcoin Digital
+   Objects** in the plugin directory and press **Install**.
+2. Restart BTCPay when it asks.
 3. Open **Bitcoin Digital Objects** in your Store's sidebar and follow the
    [User Guide](./docs/USER-GUIDE.md).
 
@@ -58,15 +59,14 @@ self-custody mode needs your own Taproot Assets (`tapd`) node.
 
 ## For developers
 
-- Plugin source: `BTCPayServer.Plugins.Smv/` (.NET, targets the BTCPay plugin
-  system; pinned lib set under `lib/btcpay/`).
-- Design history: [`rfcs/`](./rfcs) (RFC-PLUGIN-002 … 009) and
-  [`docs/`](./docs) (API contracts, certification plans, architecture).
-- Build from source:
+- Plugin source: `BTCPayServer.Plugins.Smv/` (.NET 10, targets the BTCPay
+  plugin system; the BTCPay host assemblies it links against are pinned under
+  `lib/btcpay/`).
+- Build from source (needs the .NET 10 SDK):
 
 ```bash
-git clone https://github.com/supermultiverse-LLC/btcpayserver-plugin-taproot-assets.git
-cd btcpayserver-plugin-taproot-assets
+git clone https://github.com/supermultiverse-LLC/btcpay-plugin-bdo.git
+cd btcpay-plugin-bdo
 dotnet build BTCPayServer.Plugins.Smv/BTCPayServer.Plugins.Smv.csproj -c Release
 ```
 

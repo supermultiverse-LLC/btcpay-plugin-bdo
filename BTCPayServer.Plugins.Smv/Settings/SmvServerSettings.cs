@@ -29,7 +29,7 @@ public class SmvServerSettings
     public const string DefaultOAuthIssuerBase = "https://rrpcyevnteqkmvtdbnkk.supabase.co/auth/v1";
 
     // Supabase anon (publishable) key — required by the GoTrue password/refresh
-    // endpoints and sent as `apikey` on plugin-signup (RFC-PLUGIN-008). This is the
+    // and email-code endpoints and the claim page's PostgREST calls. This is the
     // PUBLIC key already shipped in the SMV web bundle; it is not a credential.
     public const string DefaultSupabaseAnonKey =
         "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJpc3MiOiJzdXBhYmFzZSIsInJlZiI6InJycGN5ZXZudGVxa212dGRibmtrIiwicm9sZSI6ImFub24iLCJpYXQiOjE3NzEyNjkyOTksImV4cCI6MjA4Njg0NTI5OX0.Va4v012swpI_RqVB97kQ3WVPVIAOmgIiTQT-dPUjF78";

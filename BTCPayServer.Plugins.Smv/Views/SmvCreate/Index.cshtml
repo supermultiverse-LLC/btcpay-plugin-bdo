@@ -90,7 +90,7 @@ else
             <span class="text-muted mx-1">·</span>
             Mint credits: <strong>@(Model.CreditBalanceSats?.ToString("N0") ?? "—")</strong>
             <a class="ms-2" style="color:#212529;" asp-controller="SmvSettings" asp-action="Index"
-               asp-route-storeId="@(ViewContext.RouteData.Values["storeId"])"
+               asp-route-storeId="@storeId"
                asp-fragment="plan-credits">Manage</a>
         </div>
     }
@@ -297,12 +297,14 @@ else
     @if (Model.Result is null)
     {
     <form method="post" asp-controller="SmvCreate" asp-action="Create" asp-route-storeId="@storeId" class="mb-4"
-          data-byon-create-form data-prepare-endpoint="@Url.Action("Prepare", "SmvCreate", new { storeId })">
+          data-byon-create-form data-prepare-endpoint="@Url.Action("Prepare", "SmvCreate", new { storeId })"
+          data-canonical-era="@(byon && BTCPayServer.Plugins.Smv.Controllers.CanonicalByon.Enabled ? "1" : "0")">
         @Html.AntiForgeryToken()
         @if (byon)
         {
             @* byon-create.js fills this with the creator's Nostr signature before submit. *@
             <input type="hidden" name="SignedEventJson" data-byon-signed-event value="" />
+            <input type="hidden" name="PreparedFormHex" data-byon-prepared-form value="" />
         }
 
         <div class="form-group mb-3">

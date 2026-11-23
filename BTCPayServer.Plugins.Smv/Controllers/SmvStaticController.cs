@@ -1567,10 +1567,11 @@ if (depth !== null && depth !== undefined) {
     return base;
   }
 
-  async function run(form) {
+  async function run(form, sign) {
     var statusEl = form.querySelector("[data-byon-status]");
     var submitBtn = form.querySelector("[data-byon-create-btn]");
     var hidden = form.querySelector("[data-byon-signed-event]");
+    var preparedField = form.querySelector("[data-byon-prepared-form]");
     var prepareUrl = form.getAttribute("data-prepare-endpoint");
 
     function status(msg, cls) {
@@ -1599,10 +1600,21 @@ if (depth !== null && depth !== undefined) {
     try {
       var r = await fetch(prepareUrl, { method: "POST", headers: tokenHeaders({ "Content-Type": "application/json" }), body: JSON.stringify(data) });
       prep = await r.json();
-      if (!r.ok || !prep || !prep.ok || !prep.metadata_hash) { status(prep && prep.message ? prep.message : "Could not prepare the BDO.", "text-danger"); reset(); return; }
+      var canonical = prep && prep.era === "stas-bdo-cbor";
+      if (!r.ok || !prep || !prep.ok || !(canonical ? (prep.target && prep.form_hex) : prep.metadata_hash)) { status(prep && prep.message ? prep.message : "Could not prepare the BDO.", "text-danger"); reset(); return; }
     } catch (e) { status("Could not reach the server. Try again.", "text-danger"); reset(); return; }
 
-    // 2. Creator Signature — sign the metadata_hash (authorship) BEFORE minting.
+    // Canonical era (RFC-PLUGIN-016): the server returned the complete object; it
+    // travels back with the form so the mint is proven to be exactly what was signed.
+    if (canonical && preparedField) preparedField.value = prep.form_hex;
+    if (!sign) {
+      status("Minting on your node…");
+      form.setAttribute("data-byon-ready", "1");
+      form.submit();
+      return;
+    }
+
+    // 2. Creator Signature — sign (authorship) BEFORE minting.
     if (!window.nostr || typeof window.nostr.signEvent !== "function") {
       status("No Nostr signer found. Install a NIP-07 extension (Alby or nos2x), or untick “Sign as the creator” above to create without a signature.", "text-danger");
       reset(); return;
@@ -1612,14 +1624,22 @@ if (depth !== null && depth !== undefined) {
       kind: 30078,
       created_at: Math.floor(Date.now() / 1000),
       content: "",
-      // Tag order and literals are contract-fixed — the verifier recomputes the event id
-      // over exactly this structure (RFC-PLUGIN-006 §3).
-      tags: [
-        ["purpose", "supermultiverse_asset_signature"],
-        ["domain", "supermultiverse"],
-        ["schema_version", "1"],
-        ["metadata_hash", prep.metadata_hash]
-      ]
+      // Canonical era: the neutral bdo-attestation 0.2.0 literals; the value of
+      // metadata_hash is the Attestation Target Digest. Legacy era: the original
+      // contract-fixed tags (RFC-PLUGIN-006 §3) — the verifier recomputes the id
+      // over exactly this structure.
+      tags: canonical
+        ? [
+            ["purpose", "bdo_asset_signature"],
+            ["domain", "supermultiverse.io"],
+            ["metadata_hash", prep.target]
+          ]
+        : [
+            ["purpose", "supermultiverse_asset_signature"],
+            ["domain", "supermultiverse"],
+            ["schema_version", "1"],
+            ["metadata_hash", prep.metadata_hash]
+          ]
     };
     var signed;
     try { signed = await window.nostr.signEvent(event); }
@@ -1629,6 +1649,7 @@ if (depth !== null && depth !== undefined) {
     // 3. Submit — the form now carries the signature; the server mints + registers.
     status("Signed ✓ — minting on your node…");
     if (hidden) hidden.value = JSON.stringify(signed);
+    form.setAttribute("data-byon-ready", "1");
     form.submit(); // programmatic submit skips this handler → no re-intercept
   }
 
@@ -1636,12 +1657,15 @@ if (depth !== null && depth !== undefined) {
     var form = document.querySelector("[data-byon-create-form]");
     if (!form) return;
     form.addEventListener("submit", function (e) {
-      var hidden = form.querySelector("[data-byon-signed-event]");
-      if (hidden && hidden.value) return; // already signed → let it submit
+      if (form.getAttribute("data-byon-ready") === "1") return; // prepared (and signed) → submit
       var toggle = form.querySelector("[data-byon-sign-toggle]");
-      if (toggle && !toggle.checked) return; // signing opt-out → submit unsigned
+      var sign = !(toggle && !toggle.checked);
+      // Legacy era, unsigned: submit as before. Canonical era: always prepare
+      // first — even an unsigned BDO is the object the server built and returned,
+      // and it must travel with the form.
+      if (!sign && form.getAttribute("data-canonical-era") !== "1") return;
       e.preventDefault();
-      run(form);
+      run(form, sign);
     });
   }
 

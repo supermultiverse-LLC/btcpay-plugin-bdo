@@ -153,6 +153,15 @@ public class SmvOAuthController : Controller
             _log.LogInformation("oauth_callback.no_entitlement store={StoreId}", store.Id);
             return Finish(popup, store.Id, "Connected, but none of the requested capabilities are available for your account yet.");
         }
+        catch (SmvOAuthException ex) when (ex.Code == "consent_required")
+        {
+            // The platform grants an OAuth app only what the user approved for it. After a
+            // switch between Hosted and own-node mode the Store asks for a different set, so
+            // the platform withdraws the old approval and the next connect shows the consent
+            // screen with the new list (oauth_exchange_consented_capabilities, 2026-11-21).
+            _log.LogInformation("oauth_callback.consent_required store={StoreId}", store.Id);
+            return Finish(popup, store.Id, "This Store now asks for different permissions than the ones you approved (for example after switching between Hosted and your own node). Press Connect again to review and approve them.");
+        }
         catch (Exception ex)
         {
             _log.LogWarning(ex, "oauth_callback.failed store={StoreId}", store.Id);

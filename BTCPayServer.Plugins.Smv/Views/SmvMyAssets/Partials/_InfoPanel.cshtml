@@ -45,6 +45,12 @@
 
                 @* STAS-01 metadata decoded from the asset itself (BYON local enrichment,
                    RFC-PLUGIN-006) — shown whenever the minted metadata carries it. *@
+                @if (!string.IsNullOrWhiteSpace(Model.Provenance))
+                {
+                    <dt class="col-sm-3">Object</dt>
+                    <dd class="col-sm-9">@Model.Provenance</dd>
+                }
+
                 @if (!string.IsNullOrWhiteSpace(Model.Description))
                 {
                     <dt class="col-sm-3">Description</dt>

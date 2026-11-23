@@ -82,8 +82,9 @@ create it without leaving BTCPay:
    Service, and press **Send code**.
 3. Type the **6-digit code** from your inbox and press **Activate**.
 
-That's it — no password needed (you can also sign in with an existing
-account/password from the secondary tabs). Your account **is** your Store's
+That's it — no password needed. New accounts are always created this way,
+because the code proves the email is yours; if your existing account has a
+password you can also use the **Password** tab. Your account **is** your Store's
 wallet in Hosted mode: it mints, holds and sends your BDOs.
 
 > The account is operated by Supermultiverse, the infrastructure provider
@@ -102,7 +103,7 @@ wallet:
 | Plan | What it unlocks | Yearly credits included | Fee per minted BDO |
 |---|---|---|---|
 | **Silver** | Unlimited mints, signed by the platform | 2,000 | 400 credits |
-| **Gold** | Everything in Silver + sign with your **own key** (Nostr) — required to register BDOs minted on your own node | 5,000 | 250 credits |
+| **Gold** | Everything in Silver + sign with your **own key** (Nostr) — registers BDOs minted on your own node | 5,000 | 250 credits |
 | **Diamond** | Everything in Gold + 1 managed drop per year + featured placement | 30,000 | 100 credits |
 
 The **fee per minted BDO** is the platform's part of each mint (the other
@@ -110,9 +111,9 @@ part is the on-chain Bitcoin fee) — higher tiers mint cheaper. It applies per
 single mint, per unit in a series, and per BYON registration, and your quotes
 and receipts always reflect your current tier automatically.
 
-- A **Lifetime (Founders) Pass** may be offered while supply lasts: Diamond
-  for life plus a one-time credit grant, at a price that steps up as units
-  sell.
+- A **Lifetime (Founders) Pass** may be offered while supply lasts: Silver
+  for life, a first month of Gold and a one-time credit grant, at a price
+  that steps up as units sell.
 - **Mint credits** pay per-mint costs (see §5). Buy top-up packages any time;
   plan purchases include a yearly grant. Credits become spendable once a plan
   is active.
@@ -135,6 +136,11 @@ Mint N unique, numbered BDOs (`Name #001 … #N`) **anchored in a single
 Bitcoin transaction**. You pay the on-chain fee once for the whole series plus
 a per-unit platform fee. The live total on the button updates as you change
 the quantity.
+
+Each unit of a series is a **self-contained object**: its full description
+travels inside the Bitcoin anchor, signed by the platform, and the image is
+pinned to IPFS before anything is minted. That is why a series description is
+limited to 2,000 characters.
 
 ### How you pay
 
@@ -226,13 +232,18 @@ The **Backend** selector in Settings chooses how your Store holds BDOs:
 | | **Hosted** (default) | **Self-custody / BYON** |
 |---|---|---|
 | Keys | Held by the platform (custodial) | Your own `tapd` node — you hold the keys |
-| Create BDOs | ✅ singles + series | Mint on your node; platform **registration** makes them publicly verifiable (Gold+ — signed with your own Nostr key) |
+| Create BDOs | ✅ singles + series | Mint on your node; platform **registration** makes them publicly verifiable (Gold or Diamond, or once you have minted at least once in Hosted mode) |
 | Claim links | ✅ | — (send on-chain instead) |
 | Exit path | Send any BDO out to a Taproot address any time | Already sovereign |
 
 BYON (Bring Your Own Node) needs a reachable `tapd` instance; configure its
 endpoint and macaroon in Settings. Both backends' settings are preserved when
 you switch, so you can flip back without re-entering anything.
+
+Each backend asks your BDO account for a different set of permissions. If you
+connected with **Connect** (your Supermultiverse app account) and then switch
+backend, the first reconnect tells you the permissions changed: press
+**Connect** again and approve the new list.
 
 ---
 
@@ -280,9 +291,13 @@ other.
 link is single-use; create a new link from the Send panel if needed.
 
 **I mint on my own node but my BDOs don't show as registered** — platform
-registration requires a connected BDO account with the Gold plan (it signs
-with your own key). The Create page states the registration outcome before
-you mint — no surprises.
+registration requires a connected BDO account with the Gold or Diamond plan,
+or one that has already minted in Hosted mode. The Create page states the
+registration outcome before you mint — no surprises.
+
+**I can't open the door for an event yet** — an event needs at least one unit
+of its collection anchored on Bitcoin. Right after minting, wait for the
+“Confirming on Bitcoin…” badge to clear, then create the event.
 
 **Credits show but I can't mint** — creating BDOs needs an active plan
 (Silver+). Pick one in Settings → Plan & credits; activation is instant.
@@ -295,7 +310,7 @@ the service. Credits are the internal unit that pays both.
 
 ## 12. Links
 
-- Plugin repository: <https://github.com/supermultiverse-LLC/btcpayserver-plugin-taproot-assets>
+- Plugin repository: <https://github.com/supermultiverse-LLC/btcpay-plugin-bdo>
 - STAS-01 standard: <https://github.com/supermultiverse-LLC/stas-standard>
 - Bitcoin Digital Objects: <https://github.com/supermultiverse-LLC/bitcoin-digital-objects>
 - Platform: <https://supermultiverse.io> · Terms: <https://app.supermultiverse.io/legal>

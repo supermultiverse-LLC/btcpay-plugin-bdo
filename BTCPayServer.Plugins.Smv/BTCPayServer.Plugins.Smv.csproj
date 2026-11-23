@@ -12,7 +12,7 @@
     <TargetFramework>net10.0</TargetFramework>
     <Product>Bitcoin Digital Objects</Product>
     <Description>Issue, verify and manage Bitcoin Digital Objects (BDOs) from BTCPay Server.</Description>
-    <Version>0.19.2</Version>
+    <Version>0.20.0</Version>
     <AddRazorSupportForMvc>true</AddRazorSupportForMvc>
     <PreserveCompilationContext>false</PreserveCompilationContext>
     <GenerateEmbeddedFilesManifest>true</GenerateEmbeddedFilesManifest>
@@ -22,6 +22,7 @@
     <!-- BtcpayLibDir is provided by CI env var BTCPAY_LIB_DIR; fallback for local dev. -->
     <BtcpayLibDir Condition="'$(BTCPAY_LIB_DIR)' != ''">$(BTCPAY_LIB_DIR)</BtcpayLibDir>
     <BtcpayLibDir Condition="'$(BtcpayLibDir)' == ''">$(MSBuildThisFileDirectory)..\lib\btcpay\2.4.0</BtcpayLibDir>
+    <BtcpayEfCoreVersion Condition="'$(BtcpayEfCoreVersion)' == ''">10.0.8</BtcpayEfCoreVersion>
   </PropertyGroup>
 
   <ItemGroup>
@@ -64,5 +65,14 @@
     <!-- QR generation for the Hosted LN fee invoice. Self-contained (SvgQRCode is
          pure text, no System.Drawing); not a host dependency, so it bundles cleanly. -->
     <PackageReference Include="QRCoder" Version="1.4.3" />
+    <!-- Compile-time only. BTCPayServer.dll exposes extension methods over EF Core
+         types, and the .NET 10.0.4xx compiler needs EF Core's metadata to rule them
+         out when it resolves ordinary LINQ calls (CS0012 on .Where/.ToDictionary
+         otherwise; 10.0.3xx did not ask). The host ships EF Core at runtime, so no
+         EF assembly is copied to the output or packed. It must match the EF Core of
+         the host assemblies in $(BtcpayLibDir): 10.0.8 for the 2.4.0 floor we ship
+         against (newer hosts carry a newer EF Core at runtime, which is fine).
+         To compile against newer host DLLs pass e.g. -p:BtcpayEfCoreVersion=10.0.14 (2.4.7). -->
+    <PackageReference Include="Microsoft.EntityFrameworkCore" Version="$(BtcpayEfCoreVersion)" IncludeAssets="compile" PrivateAssets="all" />
   </ItemGroup>
 </Project>

@@ -286,6 +286,11 @@ public class SmvBatchController : Controller
             // Not a limit they hit — we closed this on purpose. Say so, or they
             // retry in a loop against a door that is deliberately shut.
             ManagedWalletErrorCode.TemporarilyDisabled => "Minting is paused by Supermultiverse right now. Nothing was charged — try again shortly.",
+            // A series' image is pinned to IPFS before anything is reserved or charged
+            // (canonical era); when the pinning service is down the platform says so in
+            // the message of a 503 server_error.
+            ManagedWalletErrorCode.ServerError when api.Message?.StartsWith("media_pinning_unavailable", StringComparison.Ordinal) == true
+                                                       => "The series image couldn't be stored on IPFS right now. Nothing was charged — please try again in a few minutes.",
             _                                          => $"Could not {action}: {api.Message}"
         },
         _ => $"Could not {action}: {ex.Message}"

@@ -1,5 +1,6 @@
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Text.Json;
 using BTCPayServer.Plugins.Smv.Backends;
 
@@ -16,8 +17,30 @@ public sealed record TapdMetaInfo(
     string? ImageUrl,
     string? Description,
     string? ExternalUrl,
-    IReadOnlyList<AssetAttribute>? Attributes)
+    IReadOnlyList<AssetAttribute>? Attributes,
+    string? Provenance = null)
 {
+    /// <summary>
+    /// Canonical era (RFC-PLUGIN-016): display fields from a canonical object read
+    /// from the node alone, plus a one-line provenance verified from its own bytes.
+    /// </summary>
+    public static TapdMetaInfo FromCanonical(BTCPayServer.Plugins.Smv.Core.BdoDisplay d)
+    {
+        var attrs = d.Attributes.Count == 0
+            ? null
+            : d.Attributes.Select(a => new AssetAttribute(a.Trait, a.Value)).ToList();
+        var signatures = d.Attestations.Count == 0
+            ? "no embedded signature"
+            : string.Join(", ", d.Attestations.Select(a =>
+                $"{(a.Role == "creator" ? "creator" : a.Role)} signature {(a.Valid ? "✓ verified" : "✗ invalid")}"));
+        return new TapdMetaInfo(
+            d.ImageUrl,
+            d.Description,
+            d.ExternalUrl,
+            attrs,
+            $"Self-contained BDO ({d.Type}) — complete on your node; {signatures}");
+    }
+
     public static TapdMetaInfo? Parse(string? json)
     {
         if (string.IsNullOrWhiteSpace(json)) return null;

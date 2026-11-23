@@ -2,6 +2,7 @@ using System.Net;
 using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
+using BTCPayServer.Plugins.Smv.Core;
 
 namespace BTCPayServer.Plugins.Smv.Services.Tapd;
 
@@ -339,6 +340,42 @@ public sealed class TapdClient : ITapdClient
                     }
                 }
                 catch { /* try next decoding */ }
+            }
+            return null;
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            throw;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// Canonical era (RFC-PLUGIN-016): the asset's meta classified from its raw
+    /// bytes — the complete object travels in the meta (Inline Mode), so this is
+    /// all a node-only render needs. Null when the meta is not a canonical object
+    /// (legacy JSON goes through <see cref="FetchAssetMetaJsonAsync"/>).
+    /// </summary>
+    public async Task<MetaClassification?> FetchCanonicalMetaAsync(string assetIdHex, CancellationToken cancellationToken = default)
+    {
+        try
+        {
+            using var response = await _httpClient.GetAsync(
+                $"/v1/taproot-assets/assets/meta/asset-id/{Uri.EscapeDataString(assetIdHex)}", cancellationToken);
+            if (!response.IsSuccessStatusCode)
+                return null;
+            await using var stream = await response.Content.ReadAsStreamAsync(cancellationToken);
+            using var document = await JsonDocument.ParseAsync(stream, cancellationToken: cancellationToken);
+            var data = TryGetString(document.RootElement, "data");
+            if (string.IsNullOrWhiteSpace(data))
+                return null;
+            foreach (var bytes in DecodeCandidates(data))
+            {
+                var c = BdoObject.ClassifyMeta(bytes);
+                if (c.IsCanonical) return c;
             }
             return null;
         }

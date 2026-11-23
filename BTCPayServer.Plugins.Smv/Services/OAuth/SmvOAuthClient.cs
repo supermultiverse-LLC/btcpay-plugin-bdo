@@ -119,20 +119,8 @@ public sealed class SmvOAuthClient
 
     // ── Embedded identity (RFC-PLUGIN-008) — GoTrue endpoints, not the OAuth server ──
 
-    /// <summary>Native sign-up via the <c>plugin-signup</c> edge function (RFC-008 B2):
-    /// creates an ALREADY-CONFIRMED account for a registered plugin client. Typed errors
-    /// surface as <see cref="SmvOAuthException"/> with codes <c>email_taken</c>,
-    /// <c>client_not_registered</c>, <c>rate_limited</c>, <c>invalid_request</c>.</summary>
-    public async Task SignUpAsync(string clientId, string email, string password, CancellationToken ct = default)
-    {
-        using var req = new HttpRequestMessage(HttpMethod.Post, $"{_functionsBase}/plugin-signup")
-        {
-            Content = JsonContent(new { client_id = clientId, email, password, tos_accepted = true })
-        };
-        AddAnonKey(req);
-        using var resp = await _http.SendAsync(req, ct);
-        await EnsureAsync(resp, ct);
-    }
+    // Password sign-up (plugin-signup, RFC-008 B2) was retired by the platform on
+    // 2026-11-19 and answers 410; new accounts come from the email code below.
 
     /// <summary>Native sign-in: GoTrue password grant. Returns the same identity-token
     /// shape as the OAuth code exchange, so everything downstream (bridge, refresh,

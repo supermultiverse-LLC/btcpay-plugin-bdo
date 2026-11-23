@@ -6,6 +6,8 @@
     var amount = Model.Amount ?? "-";
     var sendId = ViewData["SendId"] as string ?? "asset-send";
     var reviewId = sendId.Replace("asset-send", "asset-review");
+    // From the authorized Store context, never RouteData: inside a partial it can be empty (build/check-nav.sh).
+    var storeId = Context.GetStoreDataOrNull()?.Id;
 }
 
 <tr class="collapse" id="@sendId">
@@ -32,9 +34,9 @@
                    redemption; self-custody stays available to the recipient
                    via the standard withdrawal. *@
                 <div class="border rounded p-3 mb-3" data-claim-section
-                     data-url-create="@Url.Action("Create", "SmvClaim", new { storeId = ViewContext.RouteData.Values["storeId"] })"
-                     data-url-cancel="@Url.Action("Cancel", "SmvClaim", new { storeId = ViewContext.RouteData.Values["storeId"] })"
-                     data-url-list="@Url.Action("List", "SmvClaim", new { storeId = ViewContext.RouteData.Values["storeId"] })">
+                     data-url-create="@Url.Action("Create", "SmvClaim", new { storeId })"
+                     data-url-cancel="@Url.Action("Cancel", "SmvClaim", new { storeId })"
+                     data-url-list="@Url.Action("List", "SmvClaim", new { storeId })">
                     <label class="form-label mb-1"><strong>Send to a customer</strong> <span class="text-muted">— no wallet needed</span></label>
                     <p class="small text-muted mb-2">
                         Get a claim link: your customer opens it, creates a free account with just an

@@ -3,6 +3,45 @@
 All notable changes to the Bitcoin Digital Objects plugin.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.20.0] - 2026-12-14
+
+Keeps the plugin in step with the platform's November security changes and
+with current .NET tooling. Requires BTCPay Server 2.4.0 or newer, as before;
+checked against 2.4.7.
+
+### Changed
+- **New BDO accounts are created with the email code only.** The
+  *Create with password* tab is gone: the platform no longer creates accounts
+  from a password, because a password alone does not prove the email belongs
+  to you. The email code does, and it also works for existing accounts.
+  Signing in with an existing password still works.
+- **Series descriptions are limited to 2,000 characters.** Every unit of a
+  series is now a self-contained object whose description travels inside its
+  Bitcoin anchor; the form says so and stops at the limit instead of letting
+  the platform refuse the series.
+- The README and the User Guide point to this repository (they linked one
+  readers could not open), describe installing from the BTCPay plugin
+  directory, and state the Lifetime Pass and own-node registration rules as
+  they are today.
+
+### Fixed
+- After switching between Hosted and your own node, reconnecting with
+  **Connect** failed with "Please try again". The platform now asks you to
+  approve the new set of permissions first; the plugin says that, and the
+  next **Connect** shows the approval screen.
+- When the IPFS pinning service is unavailable, a series now reports exactly
+  that, and that nothing was charged, instead of a generic error.
+- The plugin builds with the current .NET 10 SDK (10.0.4xx), which needs one
+  more compile-time reference than earlier SDKs. Nothing new is shipped: the
+  package contains the same files.
+
+### Added
+- **My BDOs on your own node reads self-contained BDOs.** A BDO whose
+  complete object is inside its Bitcoin anchor is shown from your node alone
+  (name, image via IPFS, attributes), and its embedded signatures are
+  verified locally and summarised in the Info panel. Older BDOs display as
+  before.
+
 ## [0.19.2] - 2026-08-15
 
 Manifest and documentation only — no behaviour changes.

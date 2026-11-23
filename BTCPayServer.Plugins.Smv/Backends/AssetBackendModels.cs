@@ -30,7 +30,10 @@ public sealed record OwnedAsset(
     bool IsConfirming = false,
     // Anchor confirmation height (BYON) — recency key for the listing; 0 while
     // confirming or when the node doesn't populate it.
-    long AnchorBlockHeight = 0);
+    long AnchorBlockHeight = 0,
+    // Canonical era (RFC-PLUGIN-016): one line on what the object proves about
+    // itself, verified from the node's own bytes (e.g. "creator signature ✓").
+    string? Provenance = null);
 
 public sealed record PendingIncomingAsset(
     string? Encoded,

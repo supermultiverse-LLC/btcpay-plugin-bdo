@@ -33,4 +33,7 @@ public interface ITapdClient
     /// decoded to its UTF-8 JSON string. Null when the asset has no meta, the node
     /// doesn't expose it, or the bytes aren't decodable — enrichment is best-effort.</summary>
     Task<string?> FetchAssetMetaJsonAsync(string assetIdHex, CancellationToken cancellationToken = default);
+
+    /// <summary>Canonical era (RFC-PLUGIN-016): the meta as a canonical BDO object, or null.</summary>
+    Task<BTCPayServer.Plugins.Smv.Core.MetaClassification?> FetchCanonicalMetaAsync(string assetIdHex, CancellationToken cancellationToken = default);
 }

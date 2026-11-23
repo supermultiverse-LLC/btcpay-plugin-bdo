@@ -189,7 +189,8 @@ public class SmvCreateController : Controller
             // the backend would reject at the mint API (or worse, one it would
             // accept and we did not mean).
             AssetKind = StasMetadata.NormalizeAssetType(form.AssetKind),
-            SignedEventJson = form.SignedEventJson  // BYON: the optional creator signature
+            SignedEventJson = form.SignedEventJson,  // BYON: the optional creator signature
+            PreparedFormHex = form.PreparedFormHex   // BYON canonical era: what was signed
         };
 
         // Same gate the GET applies — defends against a stale form posting after the
@@ -247,7 +248,24 @@ public class SmvCreateController : Controller
         // details changed after signing and we refuse to mint a mismatched asset.
         byte[]? canonicalMeta = null;
         string? byonMetaHash = null;
-        if (vm.IsSelfCustody)
+        var canonicalEra = vm.IsSelfCustody && CanonicalByon.Applies(vm.AssetKind);
+        if (canonicalEra)
+        {
+            // RFC-PLUGIN-016: the meta payload IS the complete object (Inline Mode),
+            // with the creator's signature embedded — rebuilt here from the form and
+            // proven identical to what Prepare showed the creator before signing.
+            if (!TryBuildCanonicalByonForm(store, vm, out var canonicalForm, out var commitment, out var formError))
+            {
+                vm.Error = formError;
+                return View("Index", vm);
+            }
+            canonicalMeta = canonicalForm;
+            byonMetaHash = commitment;
+            // Registration of canonical objects with the platform comes with its
+            // backend support; the object is already complete and verifiable on the node.
+            creatorSig = null;
+        }
+        else if (vm.IsSelfCustody)
         {
             // Attributes must parse COMPLETELY or the mint stops — a silently dropped
             // line would mint metadata that differs from what the merchant intended
@@ -300,6 +318,13 @@ public class SmvCreateController : Controller
                 CanonicalMetaBytes: canonicalMeta);   // BYON: mint the exact signed STAS-01 bytes
 
             vm.Result = await backend.MintAsync(request, cancellationToken);
+
+            if (canonicalEra && vm.Result is not null)
+            {
+                vm.RegistrationNote = "Minted on your node as a self-contained object: the complete BDO" +
+                    (string.IsNullOrWhiteSpace(vm.SignedEventJson) ? "" : ", with your creator signature,") +
+                    " travels inside the asset itself. Platform registration for this format is coming.";
+            }
 
             // BYON: the asset is minted on the node with its canonical STAS-01 meta. When the
             // creator signed, register it as a full SMV BDO (pin → envelope → register). A
@@ -497,10 +522,167 @@ public class SmvCreateController : Controller
         if (AttributesLineMismatch(req.AttributesText, out var badLine))
             return Json(new { ok = false, message = $"Attribute line \"{badLine}\" isn't valid — use one attribute per line as \"trait: value\"." });
 
+        if (CanonicalByon.Applies(StasMetadata.NormalizeAssetType(req.AssetKind)))
+        {
+            // RFC-PLUGIN-016: build the complete object now. The image is fetched and
+            // hashed so the object binds its bytes (integrity ref); the creator signs
+            // the Attestation Target Digest of exactly this Form.
+            var (imgOk, sha, contentType, imgError) = await FetchImageDigestAsync(req.ImageUrl!, cancellationToken);
+            if (!imgOk)
+                return Json(new { ok = false, message = imgError });
+            try
+            {
+                var rep = BdoObject.Build(CanonicalFields(store, req.AssetName, req.ImageUrl, req.Description,
+                    req.AttributesText, req.ExternalReference, sha, contentType));
+                var encoded = BdoObject.Encode(rep);
+                return Json(new
+                {
+                    ok = true,
+                    era = BdoObject.EraCanonical,
+                    target = encoded.AttestationTarget,
+                    form_hex = Convert.ToHexString(encoded.Encoded).ToLowerInvariant(),
+                    issuer = IssuerFor(store)
+                });
+            }
+            catch (ArgumentException ex)
+            {
+                return Json(new { ok = false, message = ex.Message });
+            }
+        }
+
         var metadata = BuildBdoMetadata(store, req.AssetName, req.ImageUrl, req.Description, req.AttributesText, req.ExternalReference, req.AssetKind);
         var hash = StasMetadata.MetadataHash(metadata);
 
         return Json(new { ok = true, metadata_hash = hash, issuer = IssuerFor(store) });
+    }
+
+    // ── Canonical era (RFC-PLUGIN-016) ──────────────────────────────────────
+
+    private const long CanonicalImageMaxBytes = 10 * 1024 * 1024;
+    private static readonly System.Net.Http.HttpClient ImageHttp = new() { Timeout = TimeSpan.FromSeconds(15) };
+
+    /// <summary>The single field mapping for a BYON canonical object (Prepare and Create).</summary>
+    private static BdoMintFields CanonicalFields(BTCPayServer.Data.StoreData store, string? name, string? imageUrl,
+        string? description, string? attributesText, string? externalReference, string sha256Hex, string? contentType)
+        => new(
+            Type: "collectible",
+            Name: name ?? "",
+            Issuer: IssuerFor(store),
+            Description: string.IsNullOrWhiteSpace(description) ? null : description,
+            ExternalUrl: string.IsNullOrWhiteSpace(externalReference) ? null : externalReference.Trim(),
+            Attributes: (ParseAttributes(attributesText) ?? new List<MintAttribute>())
+                .Select(a => new BdoAttribute(a.TraitType, a.Value)).ToList(),
+            Media: new BdoMediaInput((imageUrl ?? "").Trim(), contentType, sha256Hex));
+
+    /// <summary>https image → sha256 (lowercase hex) + content type, streamed with a hard cap.</summary>
+    private static async Task<(bool Ok, string Sha256, string? ContentType, string Error)> FetchImageDigestAsync(
+        string url, CancellationToken ct)
+    {
+        if (!Uri.TryCreate(url, UriKind.Absolute, out var u) || u.Scheme != Uri.UriSchemeHttps)
+            return (false, "", null, "An image is required — a public https link.");
+        try
+        {
+            using var resp = await ImageHttp.GetAsync(u, System.Net.Http.HttpCompletionOption.ResponseHeadersRead, ct);
+            if (!resp.IsSuccessStatusCode)
+                return (false, "", null, $"The image link answered HTTP {(int)resp.StatusCode} — check it is public.");
+            var type = resp.Content.Headers.ContentType?.MediaType;
+            if (type is null || !type.StartsWith("image/", StringComparison.OrdinalIgnoreCase))
+                return (false, "", null, "The image link does not return an image.");
+            if (resp.Content.Headers.ContentLength > CanonicalImageMaxBytes)
+                return (false, "", null, "The image is larger than 10 MB.");
+            await using var stream = await resp.Content.ReadAsStreamAsync(ct);
+            using var sha = System.Security.Cryptography.IncrementalHash.CreateHash(System.Security.Cryptography.HashAlgorithmName.SHA256);
+            var buffer = new byte[81920];
+            long total = 0;
+            int read;
+            while ((read = await stream.ReadAsync(buffer, ct)) > 0)
+            {
+                total += read;
+                if (total > CanonicalImageMaxBytes)
+                    return (false, "", null, "The image is larger than 10 MB.");
+                sha.AppendData(buffer, 0, read);
+            }
+            return (true, Convert.ToHexString(sha.GetHashAndReset()).ToLowerInvariant(), type.ToLowerInvariant(), "");
+        }
+        catch (Exception ex) when (ex is System.Net.Http.HttpRequestException or TaskCanceledException)
+        {
+            return (false, "", null, "Could not download the image to fingerprint it — try again.");
+        }
+    }
+
+    /// <summary>
+    /// Rebuild the object from the submitted form, prove it is byte-identical to
+    /// the one Prepare returned (the creator signed THAT), verify the creator's
+    /// signature over its Attestation Target Digest, and embed it.
+    /// </summary>
+    private static bool TryBuildCanonicalByonForm(BTCPayServer.Data.StoreData store, SmvCreateVm vm,
+        out byte[] form, out string commitment, out string error)
+    {
+        form = Array.Empty<byte>();
+        commitment = "";
+        error = "";
+        if (string.IsNullOrWhiteSpace(vm.PreparedFormHex))
+        {
+            error = "This BDO was not prepared — enable JavaScript and create it again.";
+            return false;
+        }
+        byte[] prepared;
+        try { prepared = Convert.FromHexString(vm.PreparedFormHex.Trim()); }
+        catch (FormatException) { error = "The prepared BDO is damaged — create it again."; return false; }
+
+        var c = BdoObject.ClassifyMeta(prepared);
+        if (!c.IsCanonical || BdoObject.EmbeddedAttestations(c.Representation!).Count > 0)
+        {
+            error = "The prepared BDO is not valid — create it again.";
+            return false;
+        }
+
+        // The image fingerprint and type the creator saw at Prepare (no second download).
+        var rep = c.Representation!;
+        var refDigest = ((rep.GetValueOrDefault("integrity") as Dictionary<string, object>)?
+            .GetValueOrDefault("refs") as List<object>)?.OfType<Dictionary<string, object>>()
+            .FirstOrDefault()?.GetValueOrDefault("digest") as byte[];
+        var mediaType = (((rep.GetValueOrDefault("content") as Dictionary<string, object>)?
+            .GetValueOrDefault("media") as List<object>)?.OfType<Dictionary<string, object>>()
+            .FirstOrDefault())?.GetValueOrDefault("content_type") as string;
+        if (refDigest is null)
+        {
+            error = "The prepared BDO has no image fingerprint — create it again.";
+            return false;
+        }
+
+        Dictionary<string, object> rebuilt;
+        try
+        {
+            rebuilt = BdoObject.Build(CanonicalFields(store, vm.AssetName, vm.ImageUrl, vm.Description,
+                vm.AttributesText, vm.ExternalReference, Convert.ToHexString(refDigest).ToLowerInvariant(), mediaType));
+        }
+        catch (ArgumentException ex)
+        {
+            error = ex.Message;
+            return false;
+        }
+        if (!BdoCbor.Encode(rebuilt).AsSpan().SequenceEqual(prepared))
+        {
+            error = "The BDO's details changed after it was prepared — create (and sign) it again.";
+            return false;
+        }
+
+        var target = BdoObject.AttestationTargetOf(rebuilt);
+        var attestations = new List<BdoAttestation>();
+        if (!string.IsNullOrWhiteSpace(vm.SignedEventJson))
+        {
+            if (!BdoNostr.TryValidate(vm.SignedEventJson!, target, "creator", out var att, out var sigError))
+            {
+                error = $"The creator signature isn't valid ({sigError}). Sign again.";
+                return false;
+            }
+            attestations.Add(att!);
+        }
+        var final = BdoObject.Encode(BdoObject.WithAttestations(rebuilt, attestations));
+        form = final.Encoded;
+        commitment = final.MetaCommitment;
+        return true;
     }
 
     // Issuer = the creator/store display name (Lovable's rule); never an id/npub/url.
@@ -692,6 +874,10 @@ public class SmvCreateVm
     /// from window.nostr before the form submits — the authorship signature.</summary>
     public string? SignedEventJson { get; set; }
 
+    /// <summary>BYON canonical era (RFC-PLUGIN-016): the unsigned Encoded Form (hex)
+    /// returned by Prepare — the exact object the creator signed over.</summary>
+    public string? PreparedFormHex { get; set; }
+
     /// <summary>True when the Store has no backend configured: the view shows only the
     /// "not configured" notice, no form. A validation/mint error is NOT this — the form
     /// must re-render with the merchant's input on those.</summary>
@@ -752,6 +938,21 @@ public class SmvCreateVm
     /// (RFC-PLUGIN-006 P2-2c) — success/pending/error copy. Null when not applicable.</summary>
     public string? RegistrationNote { get; set; }
 
+}
+
+/// <summary>
+/// BYON canonical era switch (RFC-PLUGIN-016). Off by default: the platform's
+/// registration endpoint does not accept canonical objects yet, so production
+/// stores keep the legacy format until it does. Set SMV_BDO_CANONICAL_BYON=1 on
+/// the BTCPay host (the certification lab does) to mint self-contained objects.
+/// </summary>
+public static class CanonicalByon
+{
+    public static bool Enabled =>
+        Environment.GetEnvironmentVariable("SMV_BDO_CANONICAL_BYON") == "1";
+
+    /// <summary>Only collectibles in this phase; other kinds keep the legacy format.</summary>
+    public static bool Applies(string? assetKind) => Enabled && assetKind == "collectible";
 }
 
 /// <summary>Body of POST create/prepare — the form fields, to compute the
