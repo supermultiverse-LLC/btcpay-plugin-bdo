@@ -296,6 +296,7 @@ public class SmvCreateController : Controller
         const long collectionTotalSupply = 1;
         var collectionImageUrl = string.IsNullOrWhiteSpace(vm.ImageUrl) ? null : vm.ImageUrl;
 
+        var mintInFlight = false;
         try
         {
             // Reuse the estimate fetched above (a few seconds old is fine — the backend
@@ -317,7 +318,9 @@ public class SmvCreateController : Controller
                 AssetType: vm.AssetKind,              // travels as asset_type; the API stores it as kind
                 CanonicalMetaBytes: canonicalMeta);   // BYON: mint the exact signed STAS-01 bytes
 
+            mintInFlight = true;
             vm.Result = await backend.MintAsync(request, cancellationToken);
+            mintInFlight = false;
 
             if (canonicalEra && vm.Result is not null)
             {
@@ -399,6 +402,14 @@ public class SmvCreateController : Controller
                         : reg.Message;
                 }
             }
+        }
+        catch (Exception ex) when (mintInFlight && SmvBatchController.OutcomeUnknown(ex, cancellationToken))
+        {
+            // Sent, but no answer: it may have been minted (and charged). A retry is a
+            // new attempt with a fresh Idempotency-Key — a second BDO, charged twice.
+            _log.LogWarning(ex, "create.mint_outcome_unknown store={StoreId}", store.Id);
+            vm.Error = "No answer came back in time, so we can't tell whether your BDO was created. " +
+                       "It may have been, and charged: check My BDOs in a few minutes before you try again, so you don't mint it twice.";
         }
         catch (Exception ex)
         {

@@ -25,9 +25,28 @@ public sealed class ManagedWalletClient
 {
     private static readonly JsonSerializerOptions JsonOptions = new(JsonSerializerDefaults.Web);
 
-    private readonly HttpClient _http;
+    /// <summary>
+    /// How long a mint or series submission may take. The platform answers those only
+    /// after it has fetched the image and pinned it to IPFS (up to ~10 s on its own),
+    /// so the ordinary per-call limit is far too short for them: the platform charged
+    /// and created the series while the plugin had already given up and said it failed.
+    /// </summary>
+    public static readonly TimeSpan MintSubmitTimeout = TimeSpan.FromSeconds(60);
 
-    public ManagedWalletClient(HttpClient http) => _http = http;
+    private readonly HttpClient _http;
+    private readonly TimeSpan? _requestTimeout;
+
+    /// <param name="http">The transport. Its own <see cref="HttpClient.Timeout"/> is the
+    /// hard ceiling for every call, so a client meant to submit mints must allow at
+    /// least <see cref="MintSubmitTimeout"/>.</param>
+    /// <param name="requestTimeout">Optional limit for ordinary calls (reads, quotes,
+    /// sends). Mint and series submissions get <see cref="MintSubmitTimeout"/> instead.
+    /// Null: every call runs under the transport's own timeout, as before.</param>
+    public ManagedWalletClient(HttpClient http, TimeSpan? requestTimeout = null)
+    {
+        _http = http;
+        _requestTimeout = requestTimeout;
+    }
 
     /// <summary>GET /managed-wallet-get (contract §5.1).</summary>
     public Task<ManagedWalletDto> GetWalletAsync(CancellationToken ct = default)
@@ -49,7 +68,10 @@ public sealed class ManagedWalletClient
     /// the SAME key + body replays the cached response; a different body → idempotency_conflict.
     /// Returns the transfer-status envelope plus the LN fee <c>payment</c> block.
     /// </summary>
-    public async Task<ManagedTransferStatus> SendAsync(ManagedSendRequest body, string idempotencyKey, CancellationToken ct = default)
+    public Task<ManagedTransferStatus> SendAsync(ManagedSendRequest body, string idempotencyKey, CancellationToken ct = default)
+        => WithTimeoutAsync(t => SendCoreAsync(body, idempotencyKey, t), _requestTimeout, ct);
+
+    private async Task<ManagedTransferStatus> SendCoreAsync(ManagedSendRequest body, string idempotencyKey, CancellationToken ct)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, "managed-wallet-send");
         request.Headers.TryAddWithoutValidation("Idempotency-Key", idempotencyKey);
@@ -172,7 +194,7 @@ public sealed class ManagedWalletClient
     /// envelope with the LN fee <c>invoice</c> inline.
     /// </summary>
     public Task<ManagedMintResponse> MintAsync(ManagedMintRequest body, string idempotencyKey, CancellationToken ct = default)
-        => PostJsonAsync<ManagedMintResponse>("managed-wallet-mint", body, idempotencyKey, ct);
+        => PostJsonAsync<ManagedMintResponse>("managed-wallet-mint", body, idempotencyKey, ct, MintSubmitTimeout);
 
     /// <summary>GET /managed-wallet-mint-status/&lt;ref&gt; (contract §5.3).</summary>
     public Task<ManagedMintStatus> GetMintStatusAsync(string mintRef, CancellationToken ct = default)
@@ -193,7 +215,7 @@ public sealed class ManagedWalletClient
     /// <c>batch_ref</c> + the aggregate LN fee invoice inline. Requires a fresh
     /// Idempotency-Key per attempt (same key + body replays; different body conflicts).</summary>
     public Task<ManagedMintBatchResponse> MintBatchAsync(ManagedMintBatchRequest body, string idempotencyKey, CancellationToken ct = default)
-        => PostJsonAsync<ManagedMintBatchResponse>("managed-wallet-mint-batch", body, idempotencyKey, ct);
+        => PostJsonAsync<ManagedMintBatchResponse>("managed-wallet-mint-batch", body, idempotencyKey, ct, MintSubmitTimeout);
 
     /// <summary>GET /managed-wallet-mint-batch-status/&lt;batch_ref&gt;.</summary>
     public Task<ManagedMintBatchStatus> GetMintBatchStatusAsync(string batchRef, CancellationToken ct = default)
@@ -308,7 +330,11 @@ public sealed class ManagedWalletClient
     // Shared POST helper: serialize the body, attach an optional Idempotency-Key,
     // and parse the JSON response (or the §3.3/§6 error envelope). Mirrors the
     // GetAsync<T> contract: non-2xx → typed exception, empty body → ServerError.
-    private async Task<T> PostJsonAsync<T>(string relativePath, object body, string? idempotencyKey, CancellationToken ct)
+    private Task<T> PostJsonAsync<T>(string relativePath, object body, string? idempotencyKey, CancellationToken ct,
+        TimeSpan? timeout = null)
+        => WithTimeoutAsync(t => PostJsonCoreAsync<T>(relativePath, body, idempotencyKey, t), timeout ?? _requestTimeout, ct);
+
+    private async Task<T> PostJsonCoreAsync<T>(string relativePath, object body, string? idempotencyKey, CancellationToken ct)
     {
         using var request = new HttpRequestMessage(HttpMethod.Post, relativePath);
         if (idempotencyKey is not null)
@@ -334,7 +360,32 @@ public sealed class ManagedWalletClient
         return dto;
     }
 
-    private async Task<T> GetAsync<T>(string relativePath, CancellationToken ct)
+    private Task<T> GetAsync<T>(string relativePath, CancellationToken ct)
+        => WithTimeoutAsync(t => GetCoreAsync<T>(relativePath, t), _requestTimeout, ct);
+
+    // Runs one call under its own time limit. A limit that runs out surfaces exactly
+    // as HttpClient's own timeout does (TaskCanceledException over a TimeoutException),
+    // so callers keep telling "no answer in time" apart from the caller cancelling.
+    private static async Task<T> WithTimeoutAsync<T>(Func<CancellationToken, Task<T>> call, TimeSpan? limit, CancellationToken ct)
+    {
+        if (limit is not TimeSpan l)
+            return await call(ct);
+
+        using var cts = CancellationTokenSource.CreateLinkedTokenSource(ct);
+        cts.CancelAfter(l);
+        try
+        {
+            return await call(cts.Token);
+        }
+        catch (OperationCanceledException ex) when (!ct.IsCancellationRequested && cts.IsCancellationRequested)
+        {
+            throw new TaskCanceledException(
+                $"The request was canceled due to the configured timeout of {l.TotalSeconds:0} seconds elapsing.",
+                new TimeoutException(ex.Message, ex));
+        }
+    }
+
+    private async Task<T> GetCoreAsync<T>(string relativePath, CancellationToken ct)
     {
         using var response = await _http.GetAsync(relativePath, ct);
 

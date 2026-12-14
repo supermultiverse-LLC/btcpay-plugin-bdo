@@ -94,14 +94,22 @@ public sealed class SmvSettingsAssetBackendResolver : IAssetBackendResolver
         // OAuth Stores get the reactive re-auth handler: a 401 mid-lifetime (server-side
         // rotation / sweeper revocation) forces one refresh + re-exchange and retries the
         // request once. Manual-token Stores have nothing to refresh — no handler.
+        //
+        // Ordinary calls keep the configured limit (default 8 s); mint and series
+        // submissions get ManagedWalletClient.MintSubmitTimeout, because the platform
+        // pins the image to IPFS before it answers. The transport's own timeout is only
+        // the ceiling, so it must allow the longer of the two.
+        var requestTimeoutMs = server.SmvHttpTimeoutMs;
+        var ceilingMs = Math.Max(requestTimeoutMs, (int)ManagedWalletClient.MintSubmitTimeout.TotalMilliseconds);
         var httpClient = ManagedWalletClient.CreateHttpClient(
             baseUrl,
             token,
-            server.SmvHttpTimeoutMs,
+            ceilingMs,
             settings.HasOAuthConnection
                 ? inner => new Services.OAuth.SmvOAuthReauthHandler(storeId, _oauthTokens, inner)
                 : null);
 
-        return new SmvHostedAssetBackend(new ManagedWalletClient(httpClient), httpClient, _publicApi);
+        var client = new ManagedWalletClient(httpClient, TimeSpan.FromMilliseconds(requestTimeoutMs));
+        return new SmvHostedAssetBackend(client, httpClient, _publicApi);
     }
 }

@@ -3,6 +3,23 @@
 All notable changes to the Bitcoin Digital Objects plugin.
 Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/) · Versioning: [SemVer](https://semver.org/).
 
+## [0.20.1] - 2026-12-14
+
+Fixes a misleading error when minting in Hosted mode. 0.20.0 was published as a
+pre-release only; this is the version meant for everyone, and it includes
+everything listed under 0.20.0.
+
+### Fixed
+- **Minting a series no longer reports "Could not create the batch" when it
+  worked.** The platform stores a series' image on IPFS before it answers, which
+  can take longer than the plugin's 8-second limit for calls to Supermultiverse.
+  The plugin gave up, said the series had failed, and a merchant who tried again
+  minted and paid for a second, identical series. Mint and series requests now
+  wait up to 60 seconds; every other call keeps the 8-second limit.
+- If a mint or a series still gets no answer, the plugin no longer says it
+  failed. It says it can't tell whether it was created, and asks you to check
+  My BDOs before trying again.
+
 ## [0.20.0] - 2026-12-14
 
 Keeps the plugin in step with the platform's November security changes and

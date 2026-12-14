@@ -138,6 +138,7 @@ public class SmvBatchController : Controller
         var collectionName = string.IsNullOrWhiteSpace(vm.CollectionName) ? vm.SeriesName : vm.CollectionName;
         var collectionTotalSupply = Math.Max(vm.CollectionTotalSupply, vm.UnitCount);
 
+        var submitted = false;
         try
         {
             var unitQuote = vm.UnitQuote ?? await backend.MintQuoteAsync(new MintQuoteRequest(), cancellationToken);
@@ -162,7 +163,17 @@ public class SmvBatchController : Controller
                 Description: string.IsNullOrWhiteSpace(vm.Description) ? null : vm.Description,
                 Attributes: ParseAttributes(vm.AttributesText));
 
+            submitted = true;
             vm.Result = await backend.MintBatchAsync(request, cancellationToken);
+        }
+        catch (Exception ex) when (submitted && OutcomeUnknown(ex, cancellationToken))
+        {
+            // The request went out but no answer came back: the platform may well have
+            // charged and created the series. Saying "it failed" invites a retry, and a
+            // retry carries a fresh Idempotency-Key — a second series, charged twice.
+            _log.LogWarning(ex, "ui_batch.submit_outcome_unknown store={StoreId}", store.Id);
+            vm.Error = "Supermultiverse didn't answer in time, so we can't tell whether your series was created. " +
+                       "It may have been, and charged: check My BDOs in a few minutes before you try again, so you don't mint it twice.";
         }
         catch (Exception ex)
         {
@@ -259,6 +270,15 @@ public class SmvBatchController : Controller
 
         return sb.ToString().Trim('-');
     }
+
+    // No usable answer for a request that was sent: a timeout, or the connection
+    // dropping. A typed platform error is an answer (it says what happened), and the
+    // merchant cancelling is not "unknown" either.
+    internal static bool OutcomeUnknown(Exception ex, CancellationToken requestAborted)
+        => ex is not ManagedWalletApiException
+           && !requestAborted.IsCancellationRequested
+           && (ex is TimeoutException or TaskCanceledException
+               or System.Net.Http.HttpRequestException or System.IO.IOException);
 
     private static string MapError(Exception ex, string action) => ex switch
     {
